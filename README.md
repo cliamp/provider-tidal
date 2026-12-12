@@ -1,0 +1,38 @@
+# Tidal for cliamp
+
+Install this standalone WebAssembly provider with a cliamp build that supports external Wasm providers. The repository includes `tidal.wasm`.
+
+```sh
+cliamp plugins install cliamp/provider-tidal
+cliamp plugins setup tidal
+cliamp --provider tidal
+```
+
+Supply your own Tidal application client ID and client secret for device authorization. Select the provider and press Enter to sign in. Choose `low`, `high`, `lossless` or `hires` for `quality`. The account and track determine the available stream.
+
+## Configuration
+
+Use `[plugins.tidal]` in `config.toml` for ordinary settings. `cliamp plugins setup tidal` puts secret values in the plugin credential store. Restart cliamp after setup.
+
+| Key | Storage |
+|---|---|
+| `client_id` | Plugin config |
+| `client_secret` | Credential store |
+| `quality` | Plugin config |
+
+The module requests these permissions: `provider`, `http`, `credentials`, `browser`. Inspect `plugin.json` for all features.
+
+## Build and test
+
+Use Go 1.26.11 and the cliamp CLI. The SDK and service code are in this repository. The build does not need a cliamp checkout.
+
+```sh
+make check
+cliamp plugins install ./tidal.wasm
+```
+
+The unit tests use local fixtures and no personal account. To update an installation from GitHub, run `cliamp plugins update tidal`.
+
+## License
+
+The source derives from the cliamp provider. See [LICENSE](LICENSE).

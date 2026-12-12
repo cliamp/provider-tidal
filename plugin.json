@@ -1,0 +1,51 @@
+{
+  "abi": 1,
+  "id": "tidal",
+  "name": "Tidal",
+  "version": "1.0.0",
+  "description": "Tidal music provider for cliamp",
+  "permissions": [
+    "provider",
+    "http",
+    "credentials",
+    "browser"
+  ],
+  "commands": [
+    "check"
+  ],
+  "provider": {
+    "features": [
+      "search",
+      "artists",
+      "albums",
+      "refresh",
+      "auth",
+      "resolve"
+    ],
+    "legacy_prefix": "tidal://track/",
+    "album_sort": [
+      {
+        "id": "favorites",
+        "name": "Favorite Albums"
+      }
+    ]
+  },
+  "fields": [
+    {
+      "key": "client_id",
+      "label": "Client id"
+    },
+    {
+      "key": "client_secret",
+      "label": "Client secret",
+      "secret": true
+    },
+    {
+      "key": "quality",
+      "label": "Quality"
+    }
+  ],
+  "events": [
+    "app.quit"
+  ]
+}
