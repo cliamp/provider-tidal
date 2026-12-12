@@ -2,8 +2,8 @@
   "abi": 1,
   "id": "tidal",
   "name": "Tidal",
-  "version": "1.0.0",
-  "description": "Tidal music provider for cliamp",
+  "version": "1.1.0",
+  "description": "Connect Tidal and set your preferred stream quality.",
   "permissions": [
     "provider",
     "http",
@@ -33,7 +33,7 @@
   "fields": [
     {
       "key": "client_id",
-      "label": "Client id"
+      "label": "Client ID"
     },
     {
       "key": "client_secret",
@@ -42,7 +42,7 @@
     },
     {
       "key": "quality",
-      "label": "Quality"
+      "label": "Audio quality"
     }
   ],
   "events": [

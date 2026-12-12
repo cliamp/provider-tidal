@@ -1,0 +1,28 @@
+{
+  "intro": "Connect Tidal and set your preferred stream quality.",
+  "needs": [
+    "A Tidal app with device authorization",
+    "A subscription for full playback"
+  ],
+  "next": "Open Tidal and press Enter to sign in. Approve the device code in your browser.",
+  "fields": {
+    "client_id": {
+      "help": "Enter the client ID of your Tidal application.",
+      "required": true
+    },
+    "client_secret": {
+      "help": "Enter the matching secret if your application requires one."
+    },
+    "quality": {
+      "help": "Use low or high to reduce data use. Lossless and hires depend on the track.",
+      "default": "lossless",
+      "choices": [
+        "low",
+        "high",
+        "lossless",
+        "hires"
+      ]
+    }
+  },
+  "shortcut": "T"
+}
