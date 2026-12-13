@@ -8,12 +8,14 @@ type apiArtist struct {
 	Name string      `json:"name"`
 }
 
-// apiAlbum is the Tidal album object. releaseDate is "YYYY-MM-DD".
+// apiAlbum is the Tidal album object. releaseDate is "YYYY-MM-DD". Cover is
+// the image UUID; albumCoverURL turns it into a public HTTPS URL.
 type apiAlbum struct {
 	ID             json.Number `json:"id"`
 	Title          string      `json:"title"`
 	NumberOfTracks int         `json:"numberOfTracks"`
 	ReleaseDate    string      `json:"releaseDate"`
+	Cover          string      `json:"cover"`
 	Artist         apiArtist   `json:"artist"`
 }
 

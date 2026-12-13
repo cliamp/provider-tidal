@@ -237,6 +237,10 @@ func TestTrackFromAPI(t *testing.T) {
 		AllowStreaming: true,
 		StreamReady:    true,
 		Artist:         apiArtist{Name: "Artist"},
+		Album: &apiAlbum{
+			Title: "Album",
+			Cover: "86538ca7-08fd-40ff-9a75-af88d74d1f48",
+		},
 	}, nil)
 	if tr.Path != "tidal://track/42" {
 		t.Errorf("Path = %q", tr.Path)
@@ -247,10 +251,27 @@ func TestTrackFromAPI(t *testing.T) {
 	if tr.ProviderMeta["tidal.id"] != "42" {
 		t.Errorf("meta = %v", tr.ProviderMeta)
 	}
+	wantArt := "https://resources.tidal.com/images/86538ca7/08fd/40ff/9a75/af88d74d1f48/640x640.jpg"
+	if tr.AlbumArtURL != wantArt {
+		t.Errorf("AlbumArtURL = %q; want %q", tr.AlbumArtURL, wantArt)
+	}
+
+	nested := trackFromAPI(
+		apiTrack{ID: json.Number("43"), Title: "Nested", StreamReady: true},
+		&apiAlbum{Title: "Fallback", Cover: "717dfdae-beb0-4aea-a553-a70064c30386"},
+	)
+	if nested.Album != "Fallback" || nested.AlbumArtURL !=
+		"https://resources.tidal.com/images/717dfdae/beb0/4aea/a553/a70064c30386/640x640.jpg" {
+		t.Errorf("nested album = %q art = %q; want the fallback and its cover",
+			nested.Album, nested.AlbumArtURL)
+	}
 
 	blocked := trackFromAPI(apiTrack{ID: json.Number("7"), StreamReady: true}, nil)
 	if !blocked.Unplayable {
 		t.Error("allowStreaming=false must be unplayable")
+	}
+	if blocked.AlbumArtURL != "" {
+		t.Errorf("AlbumArtURL = %q; want empty without an album", blocked.AlbumArtURL)
 	}
 }
 
