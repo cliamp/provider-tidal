@@ -496,11 +496,23 @@ func trackFromAPI(t apiTrack, albumFallback *apiAlbum) playlist.Track {
 	if album != nil {
 		track.Album = album.Title
 		track.Year = provider.YearFromDate(album.ReleaseDate)
+		track.AlbumArtURL = albumCoverURL(album.Cover)
 	}
 	if !t.AllowStreaming || !t.StreamReady {
 		track.Unplayable = true
 	}
 	return track
+}
+
+// albumCoverURL returns the public CDN URL for a Tidal album cover UUID. Tidal
+// stores the UUID with dashes and serves the image from a path with slashes,
+// so the separators are replaced. An empty UUID means the album has no cover.
+func albumCoverURL(cover string) string {
+	if cover == "" {
+		return ""
+	}
+	return "https://resources.tidal.com/images/" +
+		strings.ReplaceAll(cover, "-", "/") + "/640x640.jpg"
 }
 
 // ResolveSource turns a tidal://track/<id> URI into a playable source when
