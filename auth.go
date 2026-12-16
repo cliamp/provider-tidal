@@ -31,12 +31,32 @@ var authURLObserver authurl.Observer
 func SetAuthURLObserver(fn func(string)) { authURLObserver.Set(fn) }
 
 // deviceAuth is the device_authorization response. verificationUriComplete
-// already embeds the user code (e.g. "link.tidal.com/ABCDE").
+// already embeds the user code (e.g. "link.tidal.com/ABCDE"). Error and
+// ErrorDesc are set when TIDAL refuses the client.
 type deviceAuth struct {
 	DeviceCode              string `json:"deviceCode"`
 	VerificationURIComplete string `json:"verificationUriComplete"`
 	ExpiresIn               int    `json:"expiresIn"`
 	Interval                int    `json:"interval"`
+	Error                   string `json:"error"`
+	ErrorDesc               string `json:"error_description"`
+}
+
+// deviceAuthError explains a refused device authorization. The advice depends
+// on the client: TIDAL can revoke the built-in client, and it refuses the
+// device flow for every app from the TIDAL Developer Portal.
+func deviceAuthError(clientID string, da deviceAuth) error {
+	reason := strings.TrimSpace(da.ErrorDesc)
+	if reason == "" {
+		reason = strings.TrimSpace(da.Error)
+	}
+	if reason == "" {
+		reason = "no device code in the response"
+	}
+	if clientID == fallbackClientID {
+		return fmt.Errorf("tidal: device authorization failed: %s. TIDAL may have revoked the built-in client. Set another device client in `cliamp setup tidal`", reason)
+	}
+	return fmt.Errorf("tidal: device authorization failed: %s. Clear client_id in `cliamp setup tidal` to use the built-in client", reason)
 }
 
 // tokenResponse is the oauth2/token response. Error is set on OAuth-level
@@ -156,7 +176,7 @@ func newClientInteractive(ctx context.Context, clientID, clientSecret string) (*
 		return nil, err
 	}
 	if da.DeviceCode == "" || da.VerificationURIComplete == "" {
-		return nil, errors.New("tidal: device authorization failed (client_id may be revoked; set [tidal] client_id in config.toml)")
+		return nil, deviceAuthError(clientID, da)
 	}
 
 	authURL, err := normalizeVerificationURL(da.VerificationURIComplete)

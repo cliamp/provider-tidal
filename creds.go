@@ -6,6 +6,16 @@ import (
 	"github.com/cliamp/provider-tidal/internal/credstore"
 )
 
+// The built-in OAuth client is the device (TV) client pair that python-tidal
+// ships. TIDAL allows the device flow only for its own clients, so an app from
+// the TIDAL Developer Portal cannot replace it. When TIDAL revokes this pair,
+// users set the client_id and client_secret of another device client in
+// `cliamp setup tidal`.
+const (
+	fallbackClientID     = "fX2JxdmntZWK0ixT"
+	fallbackClientSecret = "1Nn9AfDAjxrgJFJbKNWLeAyKGVGmINuXPPLHVXAvxAg="
+)
+
 type storedCreds struct {
 	ClientID     string    `json:"client_id"`
 	ClientSecret string    `json:"client_secret"`

@@ -2,7 +2,7 @@
   "abi": 1,
   "id": "tidal",
   "name": "Tidal",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Connect Tidal and set your preferred stream quality.",
   "permissions": [
     "provider",

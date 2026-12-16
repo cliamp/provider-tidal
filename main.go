@@ -16,15 +16,6 @@ import (
 
 type settings map[string]string
 
-func (c settings) require(keys ...string) error {
-	for _, k := range keys {
-		if c[k] == "" {
-			return fmt.Errorf("missing %s. Run `cliamp plugins setup tidal`", k)
-		}
-	}
-	return nil
-}
-
 func connect() (playlist.Provider, error) {
 	c := settings{}
 	if err := cliamp.Call("config", nil, &c); err != nil {
@@ -41,9 +32,6 @@ func connect() (playlist.Provider, error) {
 		if v != "" {
 			c[k] = v
 		}
-	}
-	if err := c.require("client_id"); err != nil {
-		return nil, err
 	}
 	return New(c["quality"], c["client_id"], c["client_secret"]), nil
 }

@@ -43,17 +43,24 @@ func TestNewNormalizesQualityAndCredentials(t *testing.T) {
 		wantSecret   string
 	}{
 		{
-			name:        "defaults",
+			name:        "defaults use the built-in client",
 			wantQuality: qualityLossless,
-			wantID:      "",
-			wantSecret:  "",
+			wantID:      fallbackClientID,
+			wantSecret:  fallbackClientSecret,
 		},
 		{
 			name:        "invalid quality falls back to lossless",
 			quality:     "ultra",
 			wantQuality: qualityLossless,
-			wantID:      "",
-			wantSecret:  "",
+			wantID:      fallbackClientID,
+			wantSecret:  fallbackClientSecret,
+		},
+		{
+			name:         "secret without id uses the built-in client",
+			clientSecret: "stale-secret",
+			wantQuality:  qualityLossless,
+			wantID:       fallbackClientID,
+			wantSecret:   fallbackClientSecret,
 		},
 		{
 			name:         "custom credentials",

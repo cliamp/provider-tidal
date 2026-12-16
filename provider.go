@@ -79,14 +79,17 @@ type TidalProvider struct {
 
 // New creates a TidalProvider. Authentication is deferred until the user first
 // selects the provider. quality is a [tidal] config quality name (see
-// NormalizeQuality); unrecognized values fall back to lossless.
+// NormalizeQuality); unrecognized values fall back to lossless. An empty
+// clientID selects the built-in device client.
 func New(quality, clientID, clientSecret string) *TidalProvider {
 	q, ok := normalizeQuality(quality)
 	if !ok {
 		applog.UserError("tidal: unknown quality %q, using \"lossless\" (valid: low, high, lossless, hires)", quality)
 		q = qualityLossless
 	}
-	if clientSecret == "" {
+	if clientID == "" {
+		clientID, clientSecret = fallbackClientID, fallbackClientSecret
+	} else if clientSecret == "" {
 		// Matches python-tidal: a client without a secret uses its ID as one.
 		clientSecret = clientID
 	}
