@@ -39,6 +39,10 @@ cliamp plugins install ./tidal.wasm
 
 The unit tests use local fixtures and no personal account. To update an installation from GitHub, run `cliamp plugins update tidal`.
 
+## Credits
+
+Maarten Jacobs, [@tarzan](https://github.com/tarzan), built the original Tidal provider in cliamp before the move to WebAssembly. See [bjarneo/cliamp#313](https://github.com/bjarneo/cliamp/pull/313), [bjarneo/cliamp#356](https://github.com/bjarneo/cliamp/pull/356), [bjarneo/cliamp#357](https://github.com/bjarneo/cliamp/pull/357) and [bjarneo/cliamp#370](https://github.com/bjarneo/cliamp/pull/370).
+
 ## License
 
 The source derives from the cliamp provider. See [LICENSE](LICENSE).
