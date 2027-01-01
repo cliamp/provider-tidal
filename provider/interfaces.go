@@ -13,6 +13,13 @@ type Searcher interface {
 	SearchTracks(ctx context.Context, query string, limit int) ([]playlist.Track, error)
 }
 
+// Relater is implemented by providers that can return songs related to a seed
+// track (for example Tidal Track Radio).
+type Relater interface {
+	CanRelate(track playlist.Track) bool
+	RelatedTracks(ctx context.Context, seed playlist.Track, n int) ([]playlist.Track, error)
+}
+
 // ArtistBrowser is implemented by providers that support listing artists
 // and their albums.
 type ArtistBrowser interface {

@@ -58,6 +58,32 @@ type apiFavoriteItem[T any] struct {
 	Item T `json:"item"`
 }
 
+// apiMix is a personalized Tidal mix entry on pages/my_collection_my_mixes.
+type apiMix struct {
+	ID       string `json:"id"`
+	Title    string `json:"title"`
+	SubTitle string `json:"subTitle"`
+}
+
+// apiMixPage models the envelope returned by pages/my_collection_my_mixes.
+type apiMixPage struct {
+	Rows []struct {
+		Modules []struct {
+			Type      string `json:"type"`
+			PagedList struct {
+				Items []apiMix `json:"items"`
+			} `json:"pagedList"`
+		} `json:"modules"`
+	} `json:"rows"`
+}
+
+// apiMixItem wraps an entry in a mixes/{id}/items response. Mixes can contain
+// both tracks and videos, distinguished by Type.
+type apiMixItem struct {
+	Type string   `json:"type"`
+	Item apiTrack `json:"item"`
+}
+
 // apiPlaybackInfo is the tracks/{id}/playbackinfopostpaywall response. The
 // manifest is base64-encoded; its format depends on manifestMimeType (see
 // manifest.go). AudioQuality is the quality the server actually delivered,

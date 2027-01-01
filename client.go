@@ -349,6 +349,73 @@ func (c *client) playlistTracks(ctx context.Context, playlistUUID string) ([]api
 	return fetchList[apiTrack](ctx, c, "playlists/"+url.PathEscape(playlistUUID)+"/tracks", 0, 0)
 }
 
+// userMixes returns the user's personalized Tidal mixes (My Mixes, Daily
+// Discovery, and similar MIX_LIST entries). Accounts with no mixes receive a
+// TEXT_BLOCK module instead of MIX_LIST, which yields an empty slice.
+func (c *client) userMixes(ctx context.Context) ([]apiMix, error) {
+	params := url.Values{
+		"deviceType": {"BROWSER"},
+		"locale":     {"en_US"},
+	}
+	var out apiMixPage
+	if err := c.doGet(ctx, "pages/my_collection_my_mixes", params, &out); err != nil {
+		return nil, err
+	}
+	var mixes []apiMix
+	seen := make(map[string]bool)
+	for _, row := range out.Rows {
+		for _, mod := range row.Modules {
+			if mod.Type != "MIX_LIST" {
+				continue
+			}
+			for _, m := range mod.PagedList.Items {
+				id := strings.TrimSpace(m.ID)
+				if id == "" || seen[id] {
+					continue
+				}
+				seen[id] = true
+				m.ID = id
+				mixes = append(mixes, m)
+			}
+		}
+	}
+	return mixes, nil
+}
+
+// mixTracks returns the playable track items of a Tidal mix.
+func (c *client) mixTracks(ctx context.Context, mixID string) ([]apiTrack, error) {
+	items, err := fetchList[apiMixItem](ctx, c, "mixes/"+url.PathEscape(mixID)+"/items", 0, 0)
+	if err != nil {
+		return nil, err
+	}
+	tracks := make([]apiTrack, 0, len(items))
+	for _, it := range items {
+		if it.Type != "" && !strings.EqualFold(it.Type, "track") {
+			continue
+		}
+		if it.Item.ID.String() == "" {
+			continue
+		}
+		tracks = append(tracks, it.Item)
+	}
+	return tracks, nil
+}
+
+// trackRadio returns up to limit tracks from Tidal's track radio for trackID.
+func (c *client) trackRadio(ctx context.Context, trackID string, limit int) ([]apiTrack, error) {
+	if limit <= 0 || limit > pageSize {
+		limit = pageSize
+	}
+	params := url.Values{
+		"limit": {strconv.Itoa(limit)},
+	}
+	var out apiList[apiTrack]
+	if err := c.doGet(ctx, "tracks/"+url.PathEscape(trackID)+"/radio", params, &out); err != nil {
+		return nil, err
+	}
+	return out.Items, nil
+}
+
 // favoriteTracks returns the user's favorite tracks, capped at maxItems.
 func (c *client) favoriteTracks(ctx context.Context, maxItems int) ([]apiTrack, error) {
 	items, err := fetchList[apiFavoriteItem[apiTrack]](ctx, c, "users/"+c.user()+"/favorites/tracks", maxItems, 0)

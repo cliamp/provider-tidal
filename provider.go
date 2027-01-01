@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -21,6 +22,7 @@ var (
 	_ playlist.Authenticator       = (*TidalProvider)(nil)
 	_ playlist.Refresher           = (*TidalProvider)(nil)
 	_ provider.Searcher            = (*TidalProvider)(nil)
+	_ provider.Relater             = (*TidalProvider)(nil)
 	_ provider.ArtistBrowser       = (*TidalProvider)(nil)
 	_ provider.AlbumBrowser        = (*TidalProvider)(nil)
 	_ provider.BrowseEntryProvider = (*TidalProvider)(nil)
@@ -30,6 +32,12 @@ var (
 
 // favoriteTracksID is the synthetic playlist ID for the user's favorite tracks.
 const favoriteTracksID = "favorites/tracks"
+
+// mixIDPrefix identifies Tidal Mix entries returned by Playlists.
+const mixIDPrefix = "mix/"
+
+// pluginTrackPrefix is the stable URI form cliamp assigns to resolved Tidal tracks.
+const pluginTrackPrefix = "plugin://tidal/"
 
 // browseArtistsID and browseAlbumsID identify the UI-only provider-pane
 // shortcuts into the hierarchical browser (see BrowseEntries).
@@ -210,8 +218,8 @@ func (p *TidalProvider) mapErr(c *client, err error) error {
 	return err
 }
 
-// Playlists returns the user's Tidal playlists plus a synthetic Favorite
-// Tracks entry.
+// Playlists returns the user's Tidal playlists, personalized mixes, and a
+// synthetic Favorite Tracks entry.
 func (p *TidalProvider) Playlists() ([]playlist.PlaylistInfo, error) {
 	c, err := p.ensureClient()
 	if err != nil {
@@ -229,9 +237,33 @@ func (p *TidalProvider) Playlists() ([]playlist.PlaylistInfo, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	pls, err := c.userPlaylists(ctx)
-	if err != nil {
-		return nil, p.mapErr(c, err)
+	var (
+		pls      []apiPlaylist
+		plsErr   error
+		mixes    []apiMix
+		mixesErr error
+		wg       sync.WaitGroup
+	)
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		pls, plsErr = c.userPlaylists(ctx)
+	}()
+	go func() {
+		defer wg.Done()
+		mixes, mixesErr = c.userMixes(ctx)
+	}()
+	wg.Wait()
+	if plsErr != nil {
+		return nil, p.mapErr(c, plsErr)
+	}
+	if mixesErr != nil {
+		if errors.Is(mixesErr, errAuthRevoked) {
+			return nil, p.mapErr(c, mixesErr)
+		}
+		// Mixes are best-effort so a page-layout change never hides playlists.
+		applog.Debug("tidal: mixes fetch failed: %v", mixesErr)
+		mixes = nil
 	}
 
 	lists := []playlist.PlaylistInfo{
@@ -240,6 +272,20 @@ func (p *TidalProvider) Playlists() ([]playlist.PlaylistInfo, error) {
 			Name:    "Favorite Tracks",
 			Section: "Library",
 		},
+	}
+	for _, m := range mixes {
+		name := strings.TrimSpace(m.Title)
+		if name == "" {
+			name = strings.TrimSpace(m.SubTitle)
+		}
+		if name == "" {
+			name = m.ID
+		}
+		lists = append(lists, playlist.PlaylistInfo{
+			ID:      mixIDPrefix + m.ID,
+			Name:    name,
+			Section: "Mixes",
+		})
 	}
 	for _, pl := range pls {
 		lists = append(lists, playlist.PlaylistInfo{
@@ -296,9 +342,16 @@ func (p *TidalProvider) Tracks(playlistID string) ([]playlist.Track, error) {
 	defer cancel()
 
 	var apiTracks []apiTrack
-	if playlistID == favoriteTracksID {
+	switch {
+	case playlistID == favoriteTracksID:
 		apiTracks, err = c.favoriteTracks(ctx, favoriteTracksLimit)
-	} else {
+	case strings.HasPrefix(playlistID, mixIDPrefix):
+		mixID := strings.TrimSpace(strings.TrimPrefix(playlistID, mixIDPrefix))
+		if mixID == "" {
+			return nil, fmt.Errorf("tidal: empty mix id")
+		}
+		apiTracks, err = c.mixTracks(ctx, mixID)
+	default:
 		apiTracks, err = c.playlistTracks(ctx, playlistID)
 	}
 	if err != nil {
@@ -361,6 +414,66 @@ func (p *TidalProvider) SearchTracks(ctx context.Context, query string, limit in
 		out = append(out, albumPlaceholder(a))
 	}
 	return append(out, tracksFromAPI(apiTracks, nil)...), nil
+}
+
+// tidalTrackID extracts the Tidal track ID from track metadata or its URI path.
+func tidalTrackID(track playlist.Track) string {
+	if id := strings.TrimSpace(track.Meta(provider.MetaTidalID)); id != "" && !strings.ContainsAny(id, "/?#") {
+		return id
+	}
+	if rest, ok := strings.CutPrefix(track.Path, TrackURIPrefix); ok && rest != "" && !strings.ContainsAny(rest, "/?#") {
+		return rest
+	}
+	if rest, ok := strings.CutPrefix(track.Path, pluginTrackPrefix); ok {
+		id, err := url.PathUnescape(rest)
+		if err == nil && id != "" && !strings.ContainsAny(id, "/?#") {
+			return id
+		}
+	}
+	return ""
+}
+
+// CanRelate reports whether track is a Tidal track that can seed Track Radio.
+// Implements provider.Relater.
+func (p *TidalProvider) CanRelate(track playlist.Track) bool {
+	return tidalTrackID(track) != ""
+}
+
+// RelatedTracks returns up to limit songs from Tidal's Track Radio for seed,
+// excluding seed itself. Implements provider.Relater.
+func (p *TidalProvider) RelatedTracks(ctx context.Context, seed playlist.Track, limit int) ([]playlist.Track, error) {
+	if limit < 1 {
+		return nil, nil
+	}
+	seedID := tidalTrackID(seed)
+	if seedID == "" {
+		return nil, nil
+	}
+	c, err := p.ensureClient()
+	if err != nil {
+		return nil, err
+	}
+
+	reqLimit := min(limit+1, pageSize)
+	apiTracks, err := c.trackRadio(ctx, seedID, reqLimit)
+	if err != nil {
+		return nil, p.mapErr(c, err)
+	}
+
+	filtered := make([]apiTrack, 0, min(len(apiTracks), limit))
+	seen := map[string]bool{seedID: true}
+	for _, t := range apiTracks {
+		id := t.ID.String()
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		filtered = append(filtered, t)
+		if len(filtered) == limit {
+			break
+		}
+	}
+	return tracksFromAPI(filtered, nil), nil
 }
 
 // Artists returns the user's favorite artists. Implements provider.ArtistBrowser.

@@ -105,6 +105,8 @@ func handle(method string, data json.RawMessage) (result any, err error) {
 		return rows(p.Tracks(a.ID))
 	case "provider.search":
 		return rows(p.(provider.Searcher).SearchTracks(ctx, a.Query, a.Limit))
+	case "provider.related":
+		return rows(p.(provider.Relater).RelatedTracks(ctx, a.Track, a.Limit))
 	case "provider.artists":
 		return p.(provider.ArtistBrowser).Artists()
 	case "provider.artist_albums":
