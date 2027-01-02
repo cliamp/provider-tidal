@@ -63,6 +63,7 @@ type apiMix struct {
 	ID       string `json:"id"`
 	Title    string `json:"title"`
 	SubTitle string `json:"subTitle"`
+	MixType  string `json:"mixType"`
 }
 
 // apiMixPage models the envelope returned by pages/my_collection_my_mixes.
