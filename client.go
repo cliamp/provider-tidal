@@ -370,7 +370,8 @@ func (c *client) userMixes(ctx context.Context) ([]apiMix, error) {
 			}
 			for _, m := range mod.PagedList.Items {
 				id := strings.TrimSpace(m.ID)
-				if id == "" || seen[id] {
+				// Video mixes hold no tracks, so they would open empty.
+				if id == "" || seen[id] || strings.HasPrefix(m.MixType, "VIDEO") {
 					continue
 				}
 				seen[id] = true
