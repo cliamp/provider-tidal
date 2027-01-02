@@ -46,8 +46,8 @@ const (
 	browseAlbumsID  = "browse/albums"
 )
 
-// favoriteTracksLimit caps the synthetic Favorite Tracks list, matching Qobuz.
-const favoriteTracksLimit = 500
+// favoriteTracksLimit caps the synthetic Favorite Tracks list (0 = no cap).
+const favoriteTracksLimit = 0
 
 const maxTrackCacheEntries = 1000
 
