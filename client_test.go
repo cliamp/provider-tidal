@@ -335,7 +335,7 @@ func TestDoRequestTruncatesErrorSnippet(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	_, err := testClient(srv).doRequest(context.Background(), "sessions", nil)
+	_, err := testClient(srv).doRequest(context.Background(), http.MethodGet, "sessions", nil, nil)
 	if err == nil {
 		t.Fatal("expected error")
 	}

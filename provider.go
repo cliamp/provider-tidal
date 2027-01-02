@@ -476,6 +476,27 @@ func (p *TidalProvider) RelatedTracks(ctx context.Context, seed playlist.Track, 
 	return tracksFromAPI(filtered, nil), nil
 }
 
+// SetTrackFavorite adds track to the user's Tidal favorite tracks, or removes
+// it. Implements provider.TrackFavoriter.
+func (p *TidalProvider) SetTrackFavorite(ctx context.Context, track playlist.Track, favorite bool) error {
+	id := tidalTrackID(track)
+	if id == "" {
+		return fmt.Errorf("tidal: track has no Tidal id")
+	}
+	c, err := p.ensureClient()
+	if err != nil {
+		return err
+	}
+	if err := c.setFavoriteTrack(ctx, id, favorite); err != nil {
+		return p.mapErr(c, err)
+	}
+	// The next visit to Favorite Tracks must show the change.
+	p.mu.Lock()
+	delete(p.trackCache, favoriteTracksID)
+	p.mu.Unlock()
+	return nil
+}
+
 // Artists returns the user's favorite artists. Implements provider.ArtistBrowser.
 func (p *TidalProvider) Artists() ([]provider.ArtistInfo, error) {
 	c, err := p.ensureClient()

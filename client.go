@@ -169,7 +169,7 @@ const rateLimitRetries = 2
 // JSON response into out. A 401 triggers one forced token refresh and retry;
 // a 429 is retried with backoff.
 func (c *client) doGet(ctx context.Context, path string, params url.Values, out any) error {
-	body, err := c.doRequest(ctx, path, params)
+	body, err := c.doRequest(ctx, http.MethodGet, path, params, nil)
 	if err != nil {
 		return err
 	}
@@ -182,7 +182,9 @@ func (c *client) doGet(ctx context.Context, path string, params url.Values, out 
 	return nil
 }
 
-func (c *client) doRequest(ctx context.Context, path string, params url.Values) ([]byte, error) {
+// doRequest sends an authenticated request. A non-nil form is sent as the
+// URL-encoded body.
+func (c *client) doRequest(ctx context.Context, method, path string, params, form url.Values) ([]byte, error) {
 	refreshed := false
 	rateRetries := 0
 	for {
@@ -190,7 +192,11 @@ func (c *client) doRequest(ctx context.Context, path string, params url.Values) 
 			return nil, err
 		}
 
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+path, nil)
+		var reqBody io.Reader
+		if form != nil {
+			reqBody = strings.NewReader(form.Encode())
+		}
+		req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, reqBody)
 		if err != nil {
 			return nil, fmt.Errorf("tidal: %s: build request: %w", path, err)
 		}
@@ -210,6 +216,9 @@ func (c *client) doRequest(ctx context.Context, path string, params url.Values) 
 		auth := c.tokenType + " " + token
 		c.mu.Unlock()
 		req.URL.RawQuery = q.Encode()
+		if form != nil {
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		}
 		req.Header.Set("User-Agent", apiUA)
 		req.Header.Set("x-tidal-client-version", clientVersion)
 		req.Header.Set("Authorization", auth)
@@ -423,6 +432,18 @@ func (c *client) favoriteTracks(ctx context.Context, maxItems int) ([]apiTrack, 
 		return nil, err
 	}
 	return unwrapFavorites(items), nil
+}
+
+// setFavoriteTrack adds the track to the user's favorite tracks, or removes it.
+func (c *client) setFavoriteTrack(ctx context.Context, trackID string, favorite bool) error {
+	path := "users/" + c.user() + "/favorites/tracks"
+	var err error
+	if favorite {
+		_, err = c.doRequest(ctx, http.MethodPost, path, nil, url.Values{"trackIds": {trackID}})
+	} else {
+		_, err = c.doRequest(ctx, http.MethodDelete, path+"/"+url.PathEscape(trackID), nil, nil)
+	}
+	return err
 }
 
 // favoriteAlbums returns one page of the user's favorite albums.
