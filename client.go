@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -289,7 +290,7 @@ func (c *client) user() string {
 // caps the total (0 = no cap); perPage is the page size (0 = pageSize), for
 // endpoints with a lower cap. The offset advances by the number of items
 // actually returned, so a short page mid-stream does not skip entries.
-func fetchList[T any](ctx context.Context, c *client, path string, maxItems, perPage int) ([]T, error) {
+func fetchList[T any](ctx context.Context, c *client, path string, maxItems, perPage int, extra ...url.Values) ([]T, error) {
 	if perPage <= 0 {
 		perPage = pageSize
 	}
@@ -299,6 +300,9 @@ func fetchList[T any](ctx context.Context, c *client, path string, maxItems, per
 		p := url.Values{
 			"limit":  {strconv.Itoa(perPage)},
 			"offset": {strconv.Itoa(offset)},
+		}
+		for _, values := range extra {
+			maps.Copy(p, values)
 		}
 
 		var out apiList[T]
@@ -416,9 +420,27 @@ func (c *client) trackRadio(ctx context.Context, trackID string, limit int) ([]a
 	return out.Items, nil
 }
 
-// favoriteTracks returns the user's favorite tracks, capped at maxItems.
-func (c *client) favoriteTracks(ctx context.Context, maxItems int) ([]apiTrack, error) {
-	items, err := fetchList[apiFavoriteItem[apiTrack]](ctx, c, "users/"+c.user()+"/favorites/tracks", maxItems, 0)
+// favoritesOrder maps the favorites_sort setting to the API's order parameters.
+// An empty or unknown value means newest first.
+func favoritesOrder(sort string) url.Values {
+	order, direction := "DATE", "DESC"
+	switch strings.ToLower(strings.TrimSpace(sort)) {
+	case "oldest":
+		direction = "ASC"
+	case "title":
+		order, direction = "NAME", "ASC"
+	case "artist":
+		order, direction = "ARTIST", "ASC"
+	case "album":
+		order, direction = "ALBUM", "ASC"
+	}
+	return url.Values{"order": {order}, "orderDirection": {direction}}
+}
+
+// favoriteTracks returns the user's favorite tracks in the given order (see
+// favoritesOrder), capped at maxItems (0 = no cap).
+func (c *client) favoriteTracks(ctx context.Context, maxItems int, order ...url.Values) ([]apiTrack, error) {
+	items, err := fetchList[apiFavoriteItem[apiTrack]](ctx, c, "users/"+c.user()+"/favorites/tracks", maxItems, 0, order...)
 	if err != nil {
 		return nil, err
 	}

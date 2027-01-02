@@ -33,7 +33,9 @@ func connect() (playlist.Provider, error) {
 			c[k] = v
 		}
 	}
-	return New(c["quality"], c["client_id"], c["client_secret"]), nil
+	p := New(c["quality"], c["client_id"], c["client_secret"])
+	p.favoritesSort = c["favorites_sort"]
+	return p, nil
 }
 
 func main() {}

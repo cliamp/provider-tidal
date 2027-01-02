@@ -20,6 +20,17 @@
         "lossless",
         "hires"
       ]
+    },
+    "favorites_sort": {
+      "help": "Order of Favorite Tracks: date added (newest or oldest), title, artist or album.",
+      "default": "newest",
+      "choices": [
+        "newest",
+        "oldest",
+        "title",
+        "artist",
+        "album"
+      ]
     }
   },
   "shortcut": "T"
