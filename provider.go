@@ -593,6 +593,12 @@ func tracksFromAPI(in []apiTrack, albumFallback *apiAlbum) []playlist.Track {
 	return out
 }
 
+// Metadata keys of a track's primary artist. cliamp reads them.
+const (
+	metaArtistID   = "tidal.artist_id"
+	metaArtistName = "tidal.artist_name"
+)
+
 // trackFromAPI maps a single API track to a playlist.Track.
 func trackFromAPI(t apiTrack, albumFallback *apiAlbum) playlist.Track {
 	album := t.Album
@@ -608,6 +614,15 @@ func trackFromAPI(t apiTrack, albumFallback *apiAlbum) playlist.Track {
 		DurationSecs: t.Duration,
 		Stream:       true,
 		ProviderMeta: map[string]string{provider.MetaTidalID: t.ID.String()},
+	}
+	artist := t.Artist
+	if artist.ID == "" && len(t.Artists) > 0 {
+		artist = t.Artists[0]
+	}
+	if artist.ID != "" {
+		// cliamp opens this artist with N.
+		track.ProviderMeta[metaArtistID] = artist.ID.String()
+		track.ProviderMeta[metaArtistName] = artist.Name
 	}
 	if album != nil {
 		track.Album = album.Title
