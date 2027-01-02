@@ -25,6 +25,9 @@ Use `[plugins.tidal]` in `config.toml` for ordinary settings. `cliamp setup tida
 | `client_id` | Plugin config |
 | `client_secret` | Credential store |
 | `quality` | Plugin config |
+| `favorites_sort` | Plugin config |
+
+`favorites_sort` orders Favorite Tracks: `newest` (default), `oldest`, `title`, `artist` or `album`.
 
 The module requests these permissions: `provider`, `http`, `credentials`, `browser`. Inspect `plugin.json` for all features.
 

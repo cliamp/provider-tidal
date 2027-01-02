@@ -68,9 +68,10 @@ var albumSortTypes = []provider.SortType{
 // sources when playback starts. providers.go marks the resolved URL as
 // Buffered.
 type TidalProvider struct {
-	quality      string // normalized Tidal audioquality value
-	clientID     string
-	clientSecret string
+	favoritesSort string // favorites_sort setting
+	quality       string // normalized Tidal audioquality value
+	clientID      string
+	clientSecret  string
 
 	// downgradeNoticed dedupes the "delivered as AAC" footer notice so a
 	// playlist of AAC-only tracks warns once per session, not per track.
@@ -344,7 +345,7 @@ func (p *TidalProvider) Tracks(playlistID string) ([]playlist.Track, error) {
 	var apiTracks []apiTrack
 	switch {
 	case playlistID == favoriteTracksID:
-		apiTracks, err = c.favoriteTracks(ctx, favoriteTracksLimit)
+		apiTracks, err = c.favoriteTracks(ctx, favoriteTracksLimit, favoritesOrder(p.favoritesSort))
 	case strings.HasPrefix(playlistID, mixIDPrefix):
 		mixID := strings.TrimSpace(strings.TrimPrefix(playlistID, mixIDPrefix))
 		if mixID == "" {
